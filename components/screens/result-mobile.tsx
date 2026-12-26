@@ -61,7 +61,7 @@ export default function ResultMobile() {
               <button
                 className="px-3.5 py-1.5 rounded-full font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant transition-colors duration-300"
                 id="btn-before"
-                onClick={(event) => setLookMode("before")}
+                onClick={() => setLookMode("before")}
                 type="button"
               >
                 Before
@@ -69,7 +69,7 @@ export default function ResultMobile() {
               <button
                 className="px-3.5 py-1.5 rounded-full font-label-sm text-label-sm uppercase tracking-wider bg-primary text-on-primary transition-colors duration-300"
                 id="btn-after"
-                onClick={(event) => setLookMode("after")}
+                onClick={() => setLookMode("after")}
                 type="button"
               >
                 After
@@ -110,7 +110,7 @@ export default function ResultMobile() {
               <button
                 className="flex-1 h-11 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface flex items-center justify-center gap-1.5 hover:border-primary transition-colors duration-300"
                 id="btn-save"
-                onClick={(event) => toggleSave()}
+                onClick={() => toggleSave()}
                 type="button"
               >
                 <span

@@ -1,4 +1,5 @@
 "use client";
+import { bindPortrait } from "./portrait";
 import { StoreContext } from "./catalog";
 
 import { useContext, useEffect } from "react";
@@ -41,12 +42,12 @@ type Listen = (
   options?: AddEventListenerOptions | boolean,
 ) => void;
 export function useScreen(
-  connect: (listen: Listen) => void,
+  connect: ((listen: Listen) => void) | null,
   name: string,
   enabled = true,
 ) {
   const router = useRouter();
-  const { brand } = useContext(StoreContext);
+  const { brand, handle } = useContext(StoreContext);
   useEffect(() => {
     if (!enabled) return;
     const screen = name.replace("-mobile", "");
@@ -57,11 +58,39 @@ export function useScreen(
         ...(typeof options === "boolean" ? { capture: options } : options),
         signal: controller.signal,
       });
-    connect(listen);
-    let previewUrl = "";
-    const visit = (destination: string) => router.push(destination);
+    connect?.(listen);
+
+    const scoped = (url: string) => {
+      if (
+        !brand ||
+        !/^\/(home|studio|upload|product|wardrobe|collections|compare|stylist|generation|result)?$/.test(
+          url,
+        )
+      )
+        return url;
+      const path = url === "/" ? "/home" : url;
+      const params = new URLSearchParams();
+      if (
+        handle &&
+        ["/studio", "/product", "/upload", "/compare"].includes(path)
+      ) {
+        params.set("product", handle);
+        const variant = new URLSearchParams(location.search).get("variant");
+        if (variant) params.set("variant", variant);
+      }
+      return path + "/" + brand + (params.size ? "?" + params : "");
+    };
+    const visit = (destination: string) => router.push(scoped(destination));
 
     doc.querySelectorAll<HTMLElement>("a,button").forEach((control) => {
+      if (["continue-btn", "continue-cta"].includes(control.id)) return;
+      if (control.hasAttribute("data-photo-target")) {
+        listen(control, "click", (event) => {
+          event.preventDefault();
+          visit(control.dataset.photoTarget || "/upload");
+        });
+        return;
+      }
       const copy = control.cloneNode(true) as HTMLElement;
       copy
         .querySelectorAll(".material-symbols-outlined")
@@ -71,13 +100,6 @@ export function useScreen(
         .querySelector(".material-symbols-outlined")
         ?.textContent?.trim();
       let destination = Object.hasOwn(targets, label) ? targets[label] : "";
-      if (
-        brand &&
-        ["/studio", "/wardrobe", "/compare", "/collections"].includes(
-          destination,
-        )
-      )
-        destination += "/" + brand;
       if (control.id === "try-on-btn") destination = "/generation";
       if (
         label === "Virtual Try-On" &&
@@ -89,11 +111,20 @@ export function useScreen(
         destination = screen === "result" ? "/studio" : "/";
       if (!label && icon === "bookmark" && control.closest("header"))
         destination = "/wardrobe";
-      if (
-        control.getAttribute("href")?.startsWith("/") ||
-        label === "View Original Product" ||
-        control.id === "btn-save"
-      )
+      const href = control.getAttribute("href");
+      if (href?.startsWith("/")) {
+        const target = scoped(href);
+        if (target !== href) {
+          control.setAttribute("href", target);
+          listen(control, "click", (event) => {
+            event.preventDefault();
+            visit(target);
+          });
+        }
+        return;
+      }
+      destination = scoped(destination);
+      if (label === "View Original Product" || control.id === "btn-save")
         return;
       if (destination) {
         if (control.tagName === "A") control.setAttribute("href", destination);
@@ -120,46 +151,10 @@ export function useScreen(
         });
       });
     }
-    if (screen === "upload") {
-      for (const id of ["take-photo-btn", "choose-library-btn", "camera-btn"]) {
-        const button = doc.getElementById(id);
-        if (!button) continue;
-        listen(
-          button,
-          "click",
-          (event) => {
-            event.stopImmediatePropagation();
-            const picker = doc.createElement("input");
-            picker.type = "file";
-            picker.accept = "image/png,image/jpeg,image/webp";
-            if (id !== "choose-library-btn")
-              picker.setAttribute("capture", "user");
-            picker.onchange = () => {
-              const file = picker.files?.[0];
-              if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) return;
-              const input = doc.querySelector<HTMLInputElement>("#file-input");
-              if (input) {
-                input.files = picker.files;
-                input.dispatchEvent(new Event("change"));
-              } else {
-                const preview = doc.querySelector<HTMLImageElement>("main img");
-                if (preview && doc.defaultView) {
-                  if (previewUrl) URL.revokeObjectURL(previewUrl);
-                  previewUrl = URL.createObjectURL(file);
-                  preview.src = previewUrl;
-                }
-              }
-            };
-            picker.click();
-          },
-          true,
-        );
-      }
-    }
-
+    if (screen === "upload" && brand)
+      bindPortrait(brand, controller.signal, () => visit("/studio"));
     return () => {
       controller.abort();
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
-  }, [router, connect, name, enabled, brand]);
+  }, [router, connect, name, enabled, brand, handle]);
 }

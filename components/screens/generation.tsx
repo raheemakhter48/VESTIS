@@ -218,7 +218,7 @@ export default function Generation() {
                     <div className="mt-4 flex items-center gap-3">
                       <button
                         className="px-5 py-2.5 bg-primary text-on-primary font-label-md text-label-md uppercase rounded-lg hover:bg-primary-container transition-colors duration-300"
-                        onClick={(event) => retryGeneration()}
+                        onClick={() => retryGeneration()}
                         type="button"
                       >
                         Retry Generation
@@ -238,7 +238,7 @@ export default function Generation() {
               </button>
               <button
                 className="font-body-sm text-body-sm text-on-surface-variant hover:text-secondary underline underline-offset-4 transition-colors duration-300"
-                onClick={(event) => toggleErrorState()}
+                onClick={() => toggleErrorState()}
                 type="button"
               >
                 Simulate error state

@@ -95,8 +95,7 @@ export default function HomeMobile() {
               Atelier Concierge
             </p>
             <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Precision AI tailoring for South Asian couture &amp; modern
-              silhouettes.
+              Explore styles and compare your favorites.
             </p>
           </div>
         </nav>
@@ -105,7 +104,7 @@ export default function HomeMobile() {
             <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-surface-container-low border border-outline-variant rounded-lg">
               <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
               <span className="font-label-sm text-label-sm uppercase text-secondary">
-                Atelier AI • Spring/Summer
+                Fitting Studio • Spring/Summer
               </span>
             </div>
             <h1 className="font-display-lg-mobile text-display-lg-mobile text-on-surface">

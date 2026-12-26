@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Portrait } from "../portrait";
 import { Picture } from "../storefront";
 import { useCatalog, ProductStrip, Variants } from "../catalog";
 import { useScreen } from "../use-screen";
@@ -44,6 +45,7 @@ export default function StudioMobile() {
             className="relative w-full h-[460px] bg-surface-container-lowest overflow-hidden select-none"
             id="comparison-container"
           >
+            <Portrait brand={catalog.brand} />
             <Picture
               p={catalog.current!}
               src={
@@ -55,6 +57,10 @@ export default function StudioMobile() {
             <div className="absolute bottom-4 right-4 flex items-center gap-2 z-20">
               <button
                 aria-label="Change Photo"
+                data-photo-target={catalog.productLink.replace(
+                  "/product/",
+                  "/upload/",
+                )}
                 className="h-9 px-3 rounded-lg bg-surface-container-lowest/95 backdrop-blur-sm border border-outline-variant/60 text-on-surface flex items-center gap-1.5 hover:border-primary transition-colors duration-300"
                 type="button"
               >

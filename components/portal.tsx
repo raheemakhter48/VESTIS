@@ -7,30 +7,25 @@ import {
   Coins,
   Plug,
   LogOut,
-  Plus,
-  Pencil,
-  Trash2,
-  Search,
   ShoppingBag,
   Heart,
   Eye,
 } from "lucide-react";
 import { api, Brand, Button, Header, type Product } from "./shared";
-type Store = { slug: string; name: string; active: number; total: number };
-type Data = {
-  shopify?: { state: string; synced?: number };
-  slug: string;
-  name: string;
-  domain: string;
-  products: Product[];
-  total: number;
-  matched: number;
-  events: { kind: string; total: number; product: number }[];
-  ledger: { amount: number; ref: string; created: string }[];
-};
+import type { Data, Store } from "../features/merchant/types";
+import { ProductEditor } from "../features/merchant/product-editor";
+import { Integrations } from "../features/merchant/integrations";
+import { Billing } from "../features/merchant/billing";
+import { CatalogTable } from "../features/merchant/catalog-table";
 const sections = ["Overview", "Products", "Integrations", "Billing"];
 const icons = [ChartColumn, Boxes, Plug, Coins];
-export default function Portal({ route }: { route: string }) {
+export default function Portal({
+  route,
+  internal,
+}: {
+  route: string;
+  internal: boolean;
+}) {
   const [error, report] = useState(""),
     [busy, setBusy] = useState(false),
     [data, set] = useState<Data>(),
@@ -65,7 +60,9 @@ export default function Portal({ route }: { route: string }) {
       await fn();
     } catch (e) {
       const msg = (e as Error).message;
-      if (msg === "Sign in required") location.replace("/login");
+      if (msg === "Sign in required" && internal) location.replace("/login");
+      else if (msg === "Sign in required")
+        report("Open VESTIS from your Shopify admin to continue.");
       else report(msg);
     } finally {
       setBusy(false);
@@ -200,7 +197,23 @@ export default function Portal({ route }: { route: string }) {
                 <div key={s.slug} className="line">
                   <div>
                     {s.name}
-                    <p>{s.total} styles</p>
+                    <p>
+                      {s.total} styles / {s.clicks} store clicks
+                    </p>
+                    <p>
+                      {s.plans
+                        ?.map((plan) => plan.name + " (" + plan.status + ")")
+                        .join(", ")}
+                    </p>
+                    {s.sync && (
+                      <p>
+                        Sync {s.sync}{" "}
+                        {s.attempts ? " - retries " + s.attempts : ""}{" "}
+                        {s.synced
+                          ? " - " + new Date(s.synced * 1000).toLocaleString()
+                          : ""}
+                      </p>
+                    )}
                   </div>
                   {s.slug !== "demo" && (
                     <Button
@@ -277,7 +290,7 @@ export default function Portal({ route }: { route: string }) {
           onClick={() =>
             run(async () => {
               await api("auth/logout", null);
-              location.assign("/login");
+              location.assign(internal ? "/login" : "/");
             })
           }
         >
@@ -316,377 +329,49 @@ export default function Portal({ route }: { route: string }) {
           </div>
         )}
         {tab < 2 && (
-          <section className="panel p-5">
-            <div className="line">
-              <h2>Product catalog</h2>
-              <Button onClick={() => editor()}>
-                <Plus />
-                Add product
-              </Button>
-            </div>
-            <label className="search my-4">
-              <Search size={16} />
-              <input
-                value={filter}
-                onChange={(e) => {
-                  setPage(0);
-                  search(e.target.value);
-                }}
-                placeholder="Find a product"
-              />
-            </label>
-            <div className="overflow-x-auto">
-              <table>
-                <thead>
-                  <tr>
-                    {[
-                      "Style",
-                      "Status",
-                      "Views",
-                      "Saves",
-                      "Shop clicks",
-                      "Actions",
-                    ].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <div className="flex items-center gap-3">
-                          {p.image ? (
-                            <img
-                              loading="lazy"
-                              referrerPolicy="no-referrer"
-                              className="size-10 rounded object-contain"
-                              src={p.image}
-                              alt=""
-                            />
-                          ) : (
-                            <span
-                              className="size-7 rounded-full"
-                              style={{ background: p.color }}
-                            />
-                          )}
-                          <div>
-                            {p.name}
-                            <p className="text-xs">
-                              {p.category} · {p.sizes.length} variants
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="tag">
-                          {p.enabled ? "Active" : "Offline"}
-                        </span>
-                      </td>
-                      {["view", "save", "shop"].map((k) => (
-                        <td key={k}>{count(k, p.id)}</td>
-                      ))}
-                      <td>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={"Edit " + p.name}
-                          onClick={() => editor(p)}
-                        >
-                          <Pencil />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={"Delete " + p.name}
-                          onClick={() => {
-                            if (confirm("Delete " + p.name + "?"))
-                              run(async () => {
-                                await api("products/" + p.id + "/delete", {});
-                                await refresh();
-                              });
-                          }}
-                        >
-                          <Trash2 />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {data.matched > 50 && (
-              <div className="line">
-                <Button
-                  variant="outline"
-                  disabled={!page}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </Button>
-                <span>
-                  {page + 1} / {Math.ceil(data.matched / 50)}
-                </span>
-                <Button
-                  variant="outline"
-                  disabled={(page + 1) * 50 >= data.matched}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            )}
-            {!rows.length && (
-              <div className="py-10 text-center">
-                <p className="mb-4">
-                  {filter
-                    ? "No matching products"
-                    : "Add a style or import your Shopify catalog."}
-                </p>
-                <Button variant="outline" onClick={() => open(2)}>
-                  Import CSV
-                </Button>
-              </div>
-            )}
-          </section>
+          <CatalogTable
+            data={data}
+            editor={editor}
+            filter={filter}
+            search={search}
+            setPage={setPage}
+            rows={rows}
+            count={count}
+            run={run}
+            refresh={refresh}
+            page={page}
+            open={open}
+          />
         )}
         {tab === 2 && (
-          <div className="grid gap-5 xl:grid-cols-2">
-            <form
-              className="panel stack p-6"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const body = Object.fromEntries(new FormData(e.currentTarget));
-                run(async () => {
-                  await api("settings", body);
-                  await refresh();
-                  report("Domain updated.");
-                });
-              }}
-            >
-              <h2>Shopify</h2>
-              <label>
-                Store domain
-                <input
-                  name="domain"
-                  defaultValue={data.domain}
-                  placeholder="brand.myshopify.com"
-                />
-              </label>
-              <Button disabled={busy}>Save domain</Button>
-              {data.domain && (
-                <Button asChild variant="outline">
-                  <a
-                    href={
-                      "/v1/shopify/install?shop=" +
-                      encodeURIComponent(data.domain)
-                    }
-                  >
-                    {data.shopify ? "Reconnect Shopify" : "Connect Shopify"}
-                  </a>
-                </Button>
-              )}
-              {data.shopify && (
-                <p role="status">Shopify sync: {data.shopify.state}</p>
-              )}
-              <Button
-                type="button"
-                disabled={busy}
-                variant="outline"
-                onClick={() => {
-                  if (
-                    confirm(
-                      "Reconcile synced styles and replace matching handles?",
-                    )
-                  )
-                    run(async () => {
-                      await api("integrations/shopify/sync", {});
-                      await refresh();
-                      report(data.shopify ? "Sync queued." : "Sync complete.");
-                    });
-                }}
-              >
-                Sync authorized store
-              </Button>
-            </form>
-            <div className="panel stack p-6">
-              <h2>Import products</h2>
-              <p>
-                Supports Shopify CSV (Handle, Title) and Myntra styles.csv (id,
-                productDisplayName). Use HTTPS image links and separate
-                collections with |. Matching handles replace existing variants.
-              </p>
-              <a href="/sample.csv" download className="underline">
-                Download sample CSV
-              </a>
-              <input type="file" accept=".csv" ref={file} />
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const csv = await file.current?.files?.[0]?.text();
-                    if (!csv) throw Error("Select a CSV file.");
-                    const result = await api<{
-                      imported: number;
-                      missingImages?: number;
-                    }>("import", {
-                      csv,
-                    });
-                    report(
-                      result.imported +
-                        " products imported." +
-                        (result.missingImages
-                          ? " Missing photos: " + result.missingImages + "."
-                          : ""),
-                    );
-                    await refresh();
-
-                    open(1);
-                  })
-                }
-              >
-                {busy ? "Importing..." : "Import products"}
-              </Button>
-            </div>
-            <div className="panel stack p-6 xl:col-span-2">
-              <h2>Product widget</h2>
-              <p>Use your public HTTPS origin before publishing.</p>
-              <code className="break-all">
-                {'<script src="' +
-                  location.origin +
-                  '/widget.js" data-store="' +
-                  data.slug +
-                  '" data-product="{{ product.handle }}" defer></script>'}
-              </code>
-            </div>
-          </div>
+          <Integrations
+            data={data}
+            busy={busy}
+            run={run}
+            refresh={refresh}
+            report={report}
+            open={open}
+            file={file}
+          />
         )}
         {tab === 3 && (
-          <section className="panel stack p-6">
-            <h2>{credits} test credits</h2>
-            <p>Sandbox only. No payment is collected.</p>
-            <Button
-              disabled={busy}
-              className="self-start"
-              onClick={() =>
-                run(async () => {
-                  await api("billing/top-up", { ref: crypto.randomUUID() });
-                  await refresh();
-                })
-              }
-            >
-              Add 100 test credits
-            </Button>
-            {data.ledger.map((r) => (
-              <div className="line" key={r.ref}>
-                {r.created} UTC <b>+{r.amount}</b>
-              </div>
-            ))}
-          </section>
+          <Billing
+            data={data}
+            busy={busy}
+            run={run}
+            refresh={refresh}
+            credits={credits}
+          />
         )}
-        <dialog ref={dialog} onClose={() => report("")}>
-          <form
-            className="stack"
-            key={edit?.id ?? "new"}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = e.currentTarget,
-                d = Object.fromEntries(new FormData(f));
-              run(async () => {
-                const options = String(d.variants)
-                  .trim()
-                  .split(/\r?\n/)
-                  .map((s) => s.trim().split("="));
-                const variants = Object.fromEntries(
-                  options.map(([k, v]) => [k, v || ""]),
-                );
-                if (
-                  Object.keys(variants).length !== options.length ||
-                  options.some((r) => r.length > 2)
-                )
-                  throw Error("Check variant names and IDs.");
-                await api("products", { ...d, enabled: !!d.enabled, variants });
-                await refresh();
-                dialog.current?.close();
-                f.reset();
-              });
-            }}
-          >
-            <h2>{edit ? "Edit product" : "Add product"}</h2>
-            <label>
-              Style name
-              <input name="name" required defaultValue={edit?.name} />
-            </label>
-            <label>
-              Handle
-              <input
-                name="handle"
-                required
-                readOnly={!!edit}
-                pattern="[a-z0-9\-]+"
-                defaultValue={edit?.handle}
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label>
-                Category
-                <input
-                  name="category"
-                  required
-                  defaultValue={edit?.category || "Kurta"}
-                  list="kinds"
-                />
-                <datalist id="kinds">
-                  <option>Kurta</option>
-                  <option>Shirt</option>
-                  <option>Dress</option>
-                </datalist>
-              </label>
-              <label>
-                Color
-                <input
-                  name="color"
-                  type="color"
-                  defaultValue={edit?.color || "#843c49"}
-                />
-              </label>
-            </div>
-            <label>
-              Variants · one per line, optional =Shopify ID
-              <textarea
-                name="variants"
-                rows={3}
-                defaultValue={
-                  edit
-                    ? Object.entries(edit.variants)
-                        .map(([k, v]) => k + (v ? "=" + v : ""))
-                        .join("\n")
-                    : "S\nM\nL"
-                }
-                required
-              />
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                name="enabled"
-                defaultChecked={!edit || !!edit.enabled}
-              />{" "}
-              Enable supported styles
-            </label>
-            <p role="alert">{error}</p>
-            <div className="flex gap-2">
-              <Button disabled={busy}>Save product</Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => dialog.current?.close()}
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </dialog>
+        <ProductEditor
+          dialog={dialog}
+          edit={edit}
+          report={report}
+          run={run}
+          refresh={refresh}
+          error={error}
+          busy={busy}
+        />
       </main>
     </div>
   );

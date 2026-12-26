@@ -105,15 +105,14 @@ export default function Home() {
               <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface-container-lowest border border-outline-variant rounded-lg">
                 <span className="w-1.5 h-1.5 rounded-full bg-secondary"></span>
                 <span className="font-label-sm text-label-sm uppercase text-secondary tracking-widest">
-                  Atelier AI Studio
+                  Fitting Studio
                 </span>
               </div>
               <h1 className="font-display-lg-mobile text-display-lg-mobile md:font-display-lg md:text-display-lg text-on-surface">
                 Your Style. Your Fit. Your Reflection.
               </h1>
               <p className="font-body-lg text-body-lg text-on-surface-variant max-w-md">
-                Discover how your favorite outfits could look on you with
-                AI-powered virtual try-on.
+                View your selected styles alongside your own photo.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 pt-2">
                 <Link
@@ -216,8 +215,7 @@ export default function Home() {
                 </h3>
                 <p className="font-body-md text-body-md text-on-surface-variant">
                   Capture or upload a single full-length photo in natural
-                  lighting. Our model maps your posture and proportions with
-                  millimeter precision.
+                  lighting. Check the preview before continuing.
                 </p>
               </div>
               <div className="p-8 space-y-4">
@@ -228,8 +226,7 @@ export default function Home() {
                   Select Your Garment
                 </h3>
                 <p className="font-body-md text-body-md text-on-surface-variant">
-                  Browse curated Pakistani couture, luxury pret, and unstitched
-                  collections. Choose your preferred size and drape style.
+                  Browse available products, select a style and check sizes.
                 </p>
               </div>
               <div className="p-8 space-y-4">
@@ -237,11 +234,11 @@ export default function Home() {
                   03 / REFLECTION
                 </span>
                 <h3 className="font-headline-sm text-headline-sm text-on-surface">
-                  Instant AI Drape
+                  Compare Your Looks
                 </h3>
                 <p className="font-body-md text-body-md text-on-surface-variant">
-                  Preview realistic fabric physics, embroidery alignment, and
-                  dupatta fall in seconds—before you place your order.
+                  Save two styles to your wardrobe and compare them side by
+                  side.
                 </p>
               </div>
             </div>
@@ -263,10 +260,8 @@ export default function Home() {
                 Your likeness belongs exclusively to you.
               </h2>
               <p className="font-body-md text-body-md text-on-surface-variant">
-                Every portrait uploaded to VESTIS is encrypted in transit and at
-                rest. We never use your personal photos to train public models,
-                never share your data with third parties, and allow one-click
-                permanent deletion at any time.
+                Preview your own photo in this browser. AI generation is
+                currently unavailable.
               </p>
             </div>
             <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col gap-4 lg:items-end justify-center">
@@ -275,7 +270,7 @@ export default function Home() {
                   lock
                 </span>
                 <span className="font-body-sm text-body-sm text-on-surface">
-                  End-to-End AES-256 Encryption
+                  Browser preview
                 </span>
               </div>
               <div className="flex items-center gap-3 bg-surface-container-lowest border border-outline-variant px-5 py-3 rounded-lg w-full sm:w-auto lg:w-72">
@@ -283,7 +278,7 @@ export default function Home() {
                   delete_forever
                 </span>
                 <span className="font-body-sm text-body-sm text-on-surface">
-                  Zero-Retention Auto Purge
+                  No AI processing
                 </span>
               </div>
             </div>

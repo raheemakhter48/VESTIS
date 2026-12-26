@@ -1,4 +1,6 @@
 ﻿"use client";
+import { BrandScope } from "./vestis-logo";
+import StoreInfo from "./store-info";
 import dynamic from "next/dynamic";
 import Storefront from "./storefront";
 import { api } from "./shared";
@@ -54,7 +56,9 @@ export default function StitchPage({
           brand || (await api<{ slug: string | null }>("storefront")).slug;
         if (!live) return;
         setActive(slug || undefined);
-        report(slug ? "" : "No active catalog. Sign in to select a store.");
+        report(
+          slug ? "" : "Open the link from your store to browse its catalog.",
+        );
       } catch {
         if (live)
           report("Catalog unavailable. Check that the updated API is running.");
@@ -80,9 +84,9 @@ export default function StitchPage({
       <main className="design p-8">
         {error || "Loading collection..."}{" "}
         {error && (
-          <a className="underline" href="/login">
-            Merchant login
-          </a>
+          <button className="underline" onClick={() => location.reload()}>
+            Retry
+          </button>
         )}
       </main>
     );
@@ -113,7 +117,10 @@ export default function StitchPage({
   const Screen = (small && mobile[screen]) || screens[screen];
   return (
     <StoreContext.Provider value={{ brand: active, handle }}>
-      <Screen key={active + revision} />
+      <BrandScope.Provider value={active}>
+        <Screen key={active + revision} />
+        <StoreInfo brand={active} />
+      </BrandScope.Provider>
     </StoreContext.Provider>
   );
 }

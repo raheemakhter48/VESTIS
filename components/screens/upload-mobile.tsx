@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useScreen } from "../use-screen";
-import connect from "./upload-mobile.events";
 import { VestisLogo } from "../vestis-logo";
 export default function UploadMobile() {
-  useScreen(connect, "upload-mobile");
+  useScreen(null, "upload-mobile");
   return (
     <div className="design upload-mobile bg-surface text-on-surface antialiased min-h-screen flex flex-col items-center">
       <div className="w-full max-w-full min-h-screen bg-surface flex flex-col relative pb-40">
@@ -34,8 +33,7 @@ export default function UploadMobile() {
               Capture Your Silhouette
             </h1>
             <p className="font-body-md text-body-md text-on-surface-variant">
-              Upload a well-lit, full-length portrait for precision AI garment
-              draping.
+              Choose a full-length photo to view alongside your selected style.
             </p>
           </section>
           <section className="space-y-3">
@@ -146,32 +144,39 @@ export default function UploadMobile() {
           <section className="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex items-start justify-between gap-4">
             <div className="space-y-1">
               <p className="font-label-lg text-label-lg text-on-surface">
-                Private Atelier Processing
+                Photo preview consent
               </p>
               <p className="font-body-sm text-body-sm text-on-surface-variant">
-                Your photo is encrypted, used solely for this try-on session,
-                and automatically deleted.
+                <span id="photo-message" role="status" className="block"></span>
+                <span id="photo-policy">Checking photo settings...</span>
               </p>
             </div>
             <button
-              aria-checked="true"
+              aria-checked="false"
               aria-label="Toggle privacy consent"
-              className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-primary transition-colors duration-300 focus:outline-none"
+              className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full bg-surface-container-highest transition-colors duration-300 focus:outline-none"
               id="privacy-toggle"
               role="switch"
               type="button"
             >
               <span
-                className="pointer-events-none inline-block h-5 w-5 translate-x-5 translate-y-0.5 rounded-full bg-on-primary transition-transform duration-300"
+                className="pointer-events-none inline-block h-5 w-5 translate-y-0.5 rounded-full bg-on-primary transition-transform duration-300"
                 id="privacy-knob"
               ></span>
             </button>
           </section>
+          <img
+            hidden
+            id="mobile-preview"
+            alt="Your selected photo"
+            className="max-h-56 mx-auto object-contain"
+          />
         </main>
         <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-full z-40">
           <div className="px-4 pb-3 pt-2 bg-gradient-to-t from-surface via-surface to-transparent">
             <button
               className="w-full bg-primary text-on-primary rounded-lg py-4 px-6 flex items-center justify-center gap-2 hover:bg-primary-container transition-colors duration-300"
+              disabled
               id="continue-btn"
               type="button"
             >

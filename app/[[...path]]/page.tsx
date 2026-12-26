@@ -24,8 +24,19 @@ export default async function Page({
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<{ product?: string }>;
 }) {
+  const internal = ["test", "local"].includes(
+    process.env.VESTIS_ENV ??
+      (process.env.NODE_ENV === "development" ? "local" : "production"),
+  );
   const { path = [] } = await params;
   const [route = "home", brand] = path;
+  if (
+    !internal &&
+    ["login", "register", "widget-demo", "widget-demo.html", "manual"].includes(
+      route,
+    )
+  )
+    notFound();
   if (
     path.length === 1 &&
     (route === "widget-demo" || route === "widget-demo.html")
@@ -40,7 +51,7 @@ export default async function Page({
   )
     return (
       <div className="legacy">
-        <Portal route={route} />
+        <Portal route={route} internal={internal} />
       </div>
     );
   if (
@@ -50,6 +61,10 @@ export default async function Page({
   ) {
     const handle = (await searchParams).product;
     if (
+      route === "upload" ||
+      route === "stylist" ||
+      route === "generation" ||
+      route === "result" ||
       route === "studio" ||
       route === "home" ||
       route === "compare" ||

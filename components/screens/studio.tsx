@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Portrait } from "../portrait";
 import { Picture } from "../storefront";
 import { useCatalog, ProductStrip, Variants } from "../catalog";
 import { useScreen } from "../use-screen";
@@ -88,6 +89,7 @@ export default function Studio() {
                 className="relative w-full h-full transition-transform duration-300 ease-out origin-center"
                 id="zoom-container"
               >
+                <Portrait brand={catalog.brand} />
                 <Picture
                   p={catalog.current!}
                   src={
@@ -142,6 +144,10 @@ export default function Studio() {
                 <button
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-on-surface hover:bg-surface-container-low transition-colors font-label-md text-label-md"
                   id="change-photo-btn"
+                  data-photo-target={catalog.productLink.replace(
+                    "/product/",
+                    "/upload/",
+                  )}
                   type="button"
                 >
                   <span className="material-symbols-outlined text-[16px]">
@@ -222,7 +228,8 @@ export default function Studio() {
                   Collections
                 </span>
                 <span className="font-body-md text-body-md text-on-surface">
-                  {catalog.current?.collections?.join(" ? ") || "?"}
+                  {catalog.current?.collections?.join(" / ") ||
+                    catalog.current?.category}
                 </span>
               </div>
             </div>

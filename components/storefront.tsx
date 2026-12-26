@@ -104,10 +104,15 @@ export default function Storefront({
         setGroups(data.collections || []);
         setStore(brand);
         setItems(rows.filter((p) => p.enabled));
-        const preferred = new URLSearchParams(window.location.search).get(
-          "variant",
-        );
+        const paramsFromUrl = new URLSearchParams(window.location.search);
         const activeProduct = rows.find((i) => i.handle === handle);
+        const variantId = paramsFromUrl.get("variantId");
+        const preferred = variantId
+          ? activeProduct?.sizes.find((size) =>
+              activeProduct.links[size]?.endsWith("?variant=" + variantId),
+            )
+          : paramsFromUrl.get("variant");
+        setSelected("");
         if (preferred && activeProduct?.sizes.includes(preferred)) {
           setSelected(preferred);
           setIndex(
@@ -133,7 +138,13 @@ export default function Storefront({
     };
   }, [slug, embedded, page, category, collection, query, handle, saved]);
   const p = items.find((row) => !handle || row.handle === handle);
-  const visible = items;
+  const [pair, setPair] = useState<number[]>([]);
+  useEffect(() => {
+    setPair([]);
+    compare(false);
+  }, [query, category, collection, page, slug]);
+  const [comparing, compare] = useState(false);
+  const visible = comparing ? items.filter((p) => pair.includes(p.id)) : items;
   const variant = selected || p?.sizes[0] || "";
   const option = p?.options?.[variant];
   const images = p?.images || [];
@@ -146,7 +157,7 @@ export default function Storefront({
               className="inline-flex items-center text-on-surface"
               href={root}
             >
-              <VestisLogo size="md" />
+              <VestisLogo store={store} size="md" />
             </Link>
             <Link className="font-label-md text-label-md uppercase" href={root}>
               Collections
@@ -158,7 +169,14 @@ export default function Storefront({
       )}
       <main className="mx-auto max-w-7xl px-4 md:px-8 py-6 md:py-10">
         {!items.length && !query && !category && !collection ? (
-          <p role="status">{message}</p>
+          <p role="status">
+            {message}{" "}
+            {message === "Collection unavailable." && (
+              <button className="underline" onClick={() => location.reload()}>
+                Retry
+              </button>
+            )}
+          </p>
         ) : studio ? (
           !p ? (
             <p>This product is unavailable.</p>
@@ -271,92 +289,145 @@ export default function Storefront({
                   ? "Compare Looks"
                   : "Discover Collections"}
             </h1>
-            <div className="flex gap-2 overflow-auto my-6">
-              {["", ...categories].map((c) => (
+            {mode === "wardrobe" && (
+              <Link href={"/compare/" + store} className="underline">
+                Compare saved styles
+              </Link>
+            )}
+            {mode === "compare" && (
+              <div className="my-3">
                 <button
-                  key={c}
-                  className="shrink-0 px-4 min-h-11 border rounded-lg border-outline-variant aria-pressed:bg-primary aria-pressed:text-on-primary"
-                  aria-pressed={c === category}
-                  onClick={() => setCategory(c)}
+                  className="border rounded px-4 py-2 disabled:opacity-50"
+                  disabled={pair.length !== 2}
+                  onClick={() => compare(!comparing)}
                 >
-                  {c || "All"}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-3 mb-6">
-              <input
-                className="border p-3 rounded-lg min-w-0 flex-1"
-                placeholder="Search products"
-                aria-label="Search products"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {groups.length > 0 && (
-                <select
-                  className="border px-3 min-h-11 max-w-full rounded-lg"
-                  aria-label="Collections"
-                  value={collection}
-                  onChange={(e) => setCollection(e.target.value)}
-                >
-                  <option value="">All collections</option>
-                  {groups.map((g) => (
-                    <option key={g}>{g}</option>
-                  ))}
-                </select>
-              )}
-            </div>
-            {total > 48 && (
-              <div className="flex justify-between items-center mb-4">
-                <button
-                  className="p-3 border disabled:opacity-40"
-                  disabled={!page}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </button>
-                <span>
-                  {page + 1} / {Math.ceil(total / 48)}
-                </span>
-                <button
-                  className="p-3 border disabled:opacity-40"
-                  disabled={(page + 1) * 48 >= total}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
+                  {comparing
+                    ? "Back to saved styles"
+                    : "Compare selected (" + pair.length + "/2)"}
                 </button>
               </div>
             )}
-            {!visible.length && <p>No matching products.</p>}
+            <div hidden={comparing}>
+              <div className="flex gap-2 overflow-auto my-6">
+                {["", ...categories].map((c) => (
+                  <button
+                    key={c}
+                    className="shrink-0 px-4 min-h-11 border rounded-lg border-outline-variant aria-pressed:bg-primary aria-pressed:text-on-primary"
+                    aria-pressed={c === category}
+                    onClick={() => setCategory(c)}
+                  >
+                    {c || "All"}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3 mb-6">
+                <input
+                  className="border p-3 rounded-lg min-w-0 flex-1"
+                  placeholder="Search products"
+                  aria-label="Search products"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                {groups.length > 0 && (
+                  <select
+                    className="border px-3 min-h-11 max-w-full rounded-lg"
+                    aria-label="Collections"
+                    value={collection}
+                    onChange={(e) => setCollection(e.target.value)}
+                  >
+                    <option value="">All collections</option>
+                    {groups.map((g) => (
+                      <option key={g}>{g}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {total > 48 && (
+                <div className="flex justify-between items-center mb-4">
+                  <button
+                    className="p-3 border disabled:opacity-40"
+                    disabled={!page}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>
+                    {page + 1} / {Math.ceil(total / 48)}
+                  </span>
+                  <button
+                    className="p-3 border disabled:opacity-40"
+                    disabled={(page + 1) * 48 >= total}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+            {!visible.length && (
+              <p role="status">
+                {items.length === 0 && !query && !collection && !category
+                  ? message
+                  : "No matching products."}{" "}
+                <Link className="underline" href={"/home/" + store}>
+                  Browse store
+                </Link>
+              </p>
+            )}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
               {visible.map((i) => (
-                <Link
-                  key={i.id}
-                  prefetch={false}
-                  href={
-                    "/product/" +
-                    store +
-                    "?product=" +
-                    encodeURIComponent(i.handle)
-                  }
-                  className="min-w-0 border border-outline-variant bg-surface-container-lowest rounded-lg overflow-hidden"
-                >
-                  <div className="aspect-[3/4] bg-surface-container-low">
-                    <Picture p={i} src={i.image} />
-                  </div>
-                  <div className="p-3">
-                    <span className="font-label-sm text-label-sm text-secondary">
-                      {i.category}
-                    </span>
-                    <h2 className="font-headline-sm text-lg md:text-headline-sm break-words">
-                      {i.name}
-                    </h2>
-                    {i.sizes.length ? (
-                      <Price p={i} size={i.sizes[0]} />
-                    ) : (
-                      "Out of stock"
-                    )}
-                  </div>
-                </Link>
+                <div key={i.id} className="min-w-0">
+                  {mode === "compare" && !comparing && (
+                    <label className="flex gap-2 min-h-11 items-center">
+                      <input
+                        type="checkbox"
+                        aria-label={"Compare " + i.name}
+                        checked={pair.includes(i.id)}
+                        disabled={pair.length >= 2 && !pair.includes(i.id)}
+                        onChange={(e) =>
+                          setPair(
+                            e.target.checked
+                              ? [...pair, i.id]
+                              : pair.filter((id) => id !== i.id),
+                          )
+                        }
+                      />
+                      Compare
+                    </label>
+                  )}
+                  <Link
+                    prefetch={false}
+                    href={
+                      "/product/" +
+                      store +
+                      "?product=" +
+                      encodeURIComponent(i.handle)
+                    }
+                    className="block min-w-0 border border-outline-variant bg-surface-container-lowest rounded-lg overflow-hidden"
+                  >
+                    <div className="aspect-[3/4] bg-surface-container-low">
+                      <Picture p={i} src={i.image} />
+                    </div>
+                    <div className="p-3">
+                      <span className="font-label-sm text-label-sm text-secondary">
+                        {i.category}
+                      </span>
+                      <h2 className="font-headline-sm text-lg md:text-headline-sm break-words">
+                        {i.name}
+                      </h2>
+                      {i.sizes.length ? (
+                        <Price p={i} size={i.sizes[0]} />
+                      ) : (
+                        "Out of stock"
+                      )}
+                    </div>
+                  </Link>
+                  {comparing && (
+                    <p className="break-words">
+                      {i.category} / {i.sizes.join(", ") || "Unavailable"}
+                    </p>
+                  )}
+                </div>
               ))}
             </div>
           </>

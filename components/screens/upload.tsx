@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useScreen } from "../use-screen";
-import connect from "./upload.events";
 import { VestisLogo } from "../vestis-logo";
 export default function Upload() {
-  useScreen(connect, "upload");
+  useScreen(null, "upload");
   return (
     <div className="design upload bg-surface text-on-surface antialiased min-h-screen flex flex-col selection:bg-secondary-container selection:text-on-secondary-container">
       <header className="bg-surface dark:bg-inverse-surface docked full-width top-0 sticky z-40">
@@ -64,9 +63,7 @@ export default function Upload() {
             Prepare Your Portrait
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant">
-            Upload a full-length photograph to calibrate your digital
-            silhouette. Our AI tailors each garment’s drape, fabric tension, and
-            proportions to your exact posture.
+            Choose a full-length photo to view alongside your selected style.
           </p>
         </div>
 
@@ -90,7 +87,7 @@ export default function Upload() {
                     Drag &amp; drop your portrait
                   </h2>
                   <p className="font-body-md text-body-md text-on-surface-variant mb-6">
-                    Supports high-resolution JPG, PNG, or HEIC up to 20MB.
+                    JPEG, PNG or WebP up to 8 MB and 16 MP.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <label
@@ -111,7 +108,7 @@ export default function Upload() {
                     </button>
                   </div>
                   <input
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     className="hidden"
                     id="file-input"
                     type="file"
@@ -241,9 +238,8 @@ export default function Upload() {
                   auto_awesome
                 </span>
                 <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Your photo is uploaded once and reused throughout your
-                  session. You can update or remove it at any time from your
-                  studio controls.
+                  Select a photo you have permission to use. No AI processing is
+                  performed.
                 </p>
               </div>
 
@@ -254,15 +250,12 @@ export default function Upload() {
                   type="checkbox"
                 />
                 <span className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
-                  I consent to VESTIS processing my photograph solely for
-                  virtual try-on rendering in accordance with the{" "}
-                  <a
-                    className="text-on-surface underline underline-offset-4 hover:text-secondary transition-colors"
-                    href="#"
-                  >
-                    Privacy Policy
-                  </a>
-                  .
+                  <span
+                    id="photo-message"
+                    role="status"
+                    className="block"
+                  ></span>
+                  <span id="photo-policy">Checking photo settings...</span>
                 </span>
               </label>
 
