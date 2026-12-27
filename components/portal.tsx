@@ -305,7 +305,13 @@ export default function Portal({
             <h1>{sections[tab]}</h1>
           </div>
           <Button asChild variant="outline">
-            <a href={"/collections/" + data.slug}>View storefront</a>
+            <a
+              href={"/home/" + data.slug}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View storefront
+            </a>
           </Button>
           <Button asChild variant="outline">
             <a href={"/studio/" + data.slug}>
