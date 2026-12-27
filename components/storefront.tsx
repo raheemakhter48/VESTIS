@@ -97,7 +97,19 @@ export default function Storefront({
           categories?: string[];
           collections?: string[];
         }>("stores/" + brand + "/browse?" + params);
-        const rows = data.items;
+        let rows = data.items;
+        if (
+          active &&
+          embedded &&
+          handle &&
+          slug.endsWith(".myshopify.com") &&
+          !rows.some((item) => item.handle === handle)
+        ) {
+          rows = await api<Product[]>(
+            "stores/" + brand + "/preview/" + encodeURIComponent(handle),
+            {},
+          );
+        }
         if (!active) return;
         count(data.total);
         setCategories(data.categories || []);
@@ -125,7 +137,11 @@ export default function Storefront({
           );
         }
         setMessage(
-          saved ? "No looks saved yet." : "No products are available yet.",
+          embedded && handle && !activeProduct
+            ? "This product is unavailable."
+            : saved
+              ? "No looks saved yet."
+              : "No products are available yet.",
         );
       } catch {
         if (active) setMessage("Collection unavailable.");
