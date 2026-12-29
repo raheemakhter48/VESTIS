@@ -11,4 +11,5 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - run: npx next typegen
       - run: npx tsc --noEmit --incremental false
