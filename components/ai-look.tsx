@@ -45,10 +45,30 @@ const host = "https://fashn-ai-fashn-vton-1-5.hf.space";
 const primary =
   "w-full min-h-12 bg-primary text-on-primary rounded-lg px-4 py-3 font-label-md text-label-md disabled:opacity-50";
 function categoryFor(p: Product) {
-  const s = (p.name + " " + p.category).toLowerCase();
+  const s = (p.name + " " + p.category + " " + p.handle).toLowerCase();
+  if (
+    /jean|trouser|\bpants?\b|skirt|shorts|legging|bottom|jogger|chino/.test(s)
+  )
+    return "bottoms";
+  if (/dress[ -]shirt/.test(s)) return "tops";
   if (/dress|jumpsuit|gown|one.piece|abaya/.test(s)) return "one-pieces";
-  if (/jean|trouser|pant|skirt|shorts|legging|bottom/.test(s)) return "bottoms";
   return "tops";
+}
+
+function generationError(reason: unknown, fallback: string) {
+  const text =
+    typeof reason === "object" && reason && "message" in reason
+      ? String(reason.message)
+      : String(reason);
+  if (/quota|429|rate limit/i.test(text))
+    return "Free generation limit reached. Try again later.";
+  if (/failed to fetch|networkerror|network request/i.test(text))
+    return "Could not connect. Check your connection and retry.";
+  if (/pose|body not detected/i.test(text))
+    return "Choose a clear front-facing photo with your whole body visible.";
+  if (/queue full|no gpu|gpu unavailable/i.test(text))
+    return "The free GPU is busy. Try again shortly.";
+  return fallback;
 }
 async function jpeg(file: Blob) {
   if (
@@ -132,7 +152,14 @@ function Session({
   const [category, setCategory] = useState(() => categoryFor(p));
   const [kind, setKind] = useState("model");
   const [fitted, setFitted] = useState(false);
-  const [relaxed, setRelaxed] = useState(false);
+  const [guidance, setGuidance] = useState(2);
+  const references = Array.from(
+    new Set(
+      [p.options?.[variant]?.image, p.image, ...(p.images || [])].filter(
+        (url): url is string => !!url,
+      ),
+    ),
+  );
   const [consent, agree] = useState(false);
   const [busy, status] = useState("");
   const [isGenerating, generating] = useState(false);
@@ -210,8 +237,7 @@ function Session({
               await fetch(garment, { signal, credentials: "omit" })
             ).blob(),
           );
-      problem =
-        "Generation failed. The free GPU may be busy. Retry or open FASHN below.";
+      problem = "Generation failed. Retry or open the FASHN demo.";
       const { Client, handle_file } = await import("@gradio/client");
       signal.throwIfAborted();
       client = await Client.connect(host);
@@ -235,7 +261,7 @@ function Session({
         category,
         kind,
         50,
-        relaxed ? 1.25 : 1.5,
+        guidance,
         crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647,
         !fitted,
       ]);
@@ -259,8 +285,8 @@ function Session({
         setLooks([...looks, rendered]);
         compare(false);
       }
-    } catch {
-      if (!signal.aborted) report(problem);
+    } catch (reason) {
+      if (!signal.aborted) report(generationError(reason, problem));
     } finally {
       clearTimeout(timeout);
       if (!client?.closed) client?.close();
@@ -292,7 +318,17 @@ function Session({
             alt={before ? "Your photo" : "AI try-on result"}
             src={before ? photo : output}
           />
-          <p>AI visualization only. Size and fit may differ.</p>
+          <div className="flex items-center gap-3">
+            <img
+              src={garment}
+              alt="Garment sent to the model"
+              className="w-16 h-20 object-contain"
+            />
+            <p>
+              Original garment · Check details against the AI preview. Design
+              and fit may differ.
+            </p>
+          </div>
           <div className="flex justify-between gap-2 flex-wrap underline">
             <button onClick={() => compare(!before)}>
               {before ? "Show result" : "Show original"}
@@ -379,6 +415,36 @@ function Session({
               </label>
             ))}
           </div>
+          {references.length > 1 && (
+            <div>
+              <p>
+                Choose a front view in the selected color. Keep the collar,
+                closures and pockets visible.
+              </p>
+              <div className="flex gap-2 overflow-x-auto py-2">
+                {references.map((url, i) => (
+                  <button
+                    key={url}
+                    type="button"
+                    aria-pressed={url === garment}
+                    className="shrink-0 rounded border-2 border-transparent aria-pressed:border-primary"
+                    onClick={() => {
+                      setGarment(url);
+                      agree(false);
+                      report("");
+                    }}
+                  >
+                    <img
+                      className="w-16 h-20 object-contain"
+                      loading="lazy"
+                      src={url}
+                      alt={`Product photo ${i + 1}`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <button
             type="button"
             className="underline text-secondary"
@@ -412,6 +478,24 @@ function Session({
               <option value="flat-lay">Garment only</option>
             </select>
           </div>
+          {categoryFor(p) === "bottoms" && (
+            <p
+              role="status"
+              className="rounded-lg bg-surface-container-low p-3"
+            >
+              {category !== "bottoms" && (
+                <button
+                  type="button"
+                  className="underline font-medium"
+                  onClick={() => setCategory("bottoms")}
+                >
+                  Switch to Bottoms
+                </button>
+              )}{" "}
+              For trousers, use a standing photo showing your waist, legs and
+              feet.
+            </p>
+          )}
           <details>
             <summary className="cursor-pointer">Fit and fabric options</summary>
             <label className="flex gap-2 mt-3">
@@ -423,12 +507,15 @@ function Session({
               Closer fit for shirts and fitted tops
             </label>
             <label className="flex gap-2 mt-3">
-              <input
-                type="checkbox"
-                checked={relaxed}
-                onChange={(e) => setRelaxed(e.target.checked)}
-              />
-              Allow softer fabric details (prints may vary)
+              Garment detail
+              <select
+                value={guidance}
+                onChange={(e) => setGuidance(Number(e.target.value))}
+              >
+                <option value="1.5">Balanced</option>
+                <option value="2">Strong</option>
+                <option value="2.5">Stronger</option>
+              </select>
             </label>
           </details>
           <label className="flex items-start gap-2">
