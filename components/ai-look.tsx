@@ -161,7 +161,6 @@ function Session({
     ),
   );
   const [gemini, setGemini] = useState(false);
-  const [code, setCode] = useState("");
   const [consent, agree] = useState(false);
   const [busy, status] = useState("");
   const [isGenerating, generating] = useState(false);
@@ -259,7 +258,6 @@ function Session({
           signal,
           headers: {
             "Content-Type": "application/json",
-            "x-demo-code": code.trim(),
           },
           body,
         });
@@ -538,24 +536,13 @@ function Session({
                 setGemini(e.target.value === "gemini");
                 agree(false);
                 report("");
-                setCode("");
               }}
             >
-              <option value="fashn">FASHN ? Free</option>
-              <option value="gemini">Gemini ? Nano Banana 2</option>
+              <option value="fashn">FASHN - Free</option>
+              <option value="gemini">Gemini - Nano Banana 2</option>
             </select>
           </label>
-          {gemini ? (
-            <input
-              type="password"
-              autoComplete="off"
-              aria-label="VESTIS demo code"
-              className="border rounded-lg p-3 w-full"
-              placeholder="VESTIS demo code (not API key)"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          ) : (
+          {!gemini && (
             <details>
               <summary className="cursor-pointer">
                 Fit and fabric options
@@ -598,13 +585,7 @@ function Session({
             <button
               type="button"
               className={primary}
-              disabled={
-                (gemini && !code.trim()) ||
-                !consent ||
-                !photo ||
-                !garment ||
-                !!busy
-              }
+              disabled={!consent || !photo || !garment || !!busy}
               onClick={generate}
               aria-live="polite"
             >

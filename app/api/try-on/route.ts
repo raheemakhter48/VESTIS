@@ -1,4 +1,3 @@
-﻿import { timingSafeEqual } from "node:crypto";
 export const maxDuration = 120;
 const fail = (status: number, detail: string) =>
   Response.json(
@@ -7,23 +6,12 @@ const fail = (status: number, detail: string) =>
   );
 export async function POST(req: Request) {
   const key = process.env.GEMINI_API_KEY?.trim();
-  const pass = process.env.VESTIS_DEMO_CODE?.trim();
-  if (!key || !pass || pass.length < 12)
-    return fail(
-      503,
-      "Configure GEMINI_API_KEY and a demo code of at least 12 characters on Vercel.",
-    );
+  if (!key) return fail(503, "Gemini is not configured.");
   if (
     req.headers.get("origin") !== new URL(req.url).origin ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return fail(403, "Invalid request.");
-  const code = Buffer.from(req.headers.get("x-demo-code") || "");
-  if (
-    code.length !== Buffer.byteLength(pass) ||
-    !timingSafeEqual(code, Buffer.from(pass))
-  )
-    return fail(403, "Incorrect demo code.");
   if (Number(req.headers.get("content-length")) > 4200000)
     return fail(413, "Choose smaller images.");
   const body = await req.json().catch(() => null);
