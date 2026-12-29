@@ -67,7 +67,7 @@ async function jpeg(file: Blob) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.91);
+    return canvas.toDataURL("image/jpeg", 0.97);
   } finally {
     bmp.close();
   }
@@ -131,11 +131,22 @@ function Session({
   );
   const [category, setCategory] = useState(() => categoryFor(p));
   const [kind, setKind] = useState("model");
+  const [fitted, setFitted] = useState(false);
+  const [relaxed, setRelaxed] = useState(false);
   const [consent, agree] = useState(false);
   const [busy, status] = useState("");
   const [isGenerating, generating] = useState(false);
   const [error, report] = useState("");
+  const [looks, setLooks] = useState<Blob[]>([]);
+  const [selected, select] = useState(0);
   const [output, result] = useState("");
+  const current = looks[selected];
+  useEffect(() => {
+    if (!current) return;
+    const url = URL.createObjectURL(current);
+    result(url);
+    return () => URL.revokeObjectURL(url);
+  }, [current]);
   const [before, compare] = useState(false);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
@@ -192,9 +203,13 @@ function Session({
     report("");
     status("Preparing your look…");
     try {
-      const clothing = await jpeg(
-        await (await fetch(garment, { signal, credentials: "omit" })).blob(),
-      );
+      const clothing = garment.startsWith("data:image/jpeg,")
+        ? garment
+        : await jpeg(
+            await (
+              await fetch(garment, { signal, credentials: "omit" })
+            ).blob(),
+          );
       problem =
         "Generation failed. The free GPU may be busy. Retry or open FASHN below.";
       const { Client, handle_file } = await import("@gradio/client");
@@ -220,9 +235,9 @@ function Session({
         category,
         kind,
         50,
-        1.5,
-        42,
-        true,
+        relaxed ? 1.25 : 1.5,
+        crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647,
+        !fitted,
       ]);
       const [image] = response.data as Array<{ url?: string }>;
       if (!image?.url || new URL(image.url, host).origin !== host)
@@ -235,9 +250,13 @@ function Session({
         credentials: "omit",
       });
       if (!res.ok) throw Error();
-      const rendered = await jpeg(await res.blob());
+      const rendered = await res.blob();
+      if (!/^image\/(png|jpeg|webp|avif)$/.test(rendered.type)) throw Error();
+      const decoded = await createImageBitmap(rendered);
+      decoded.close();
       if (!signal.aborted) {
-        result(rendered);
+        select(looks.length);
+        setLooks([...looks, rendered]);
         compare(false);
       }
     } catch {
@@ -266,7 +285,7 @@ function Session({
           Close
         </button>
       </div>
-      {output ? (
+      {current && output ? (
         <>
           <img
             className="w-full h-[52dvh] object-contain"
@@ -278,11 +297,52 @@ function Session({
             <button onClick={() => compare(!before)}>
               {before ? "Show result" : "Show original"}
             </button>
-            <a download="vestis-look.jpg" href={output}>
+            <a
+              download={`vestis-look-${selected + 1}.${current.type.split("/")[1]}`}
+              href={output}
+            >
               Download look
             </a>
-            <button onClick={() => result("")}>New look</button>
+            <button
+              disabled={isGenerating}
+              onClick={() => {
+                setLooks([]);
+                select(0);
+                result("");
+                report("");
+                agree(false);
+              }}
+            >
+              New look
+            </button>
           </div>
+          {looks.length > 1 && (
+            <div className="flex gap-2">
+              {looks.map((_, i) => (
+                <button
+                  key={i}
+                  aria-pressed={selected === i}
+                  className="rounded-lg border px-4 py-2 aria-pressed:bg-primary aria-pressed:text-on-primary"
+                  onClick={() => {
+                    select(i);
+                    compare(false);
+                  }}
+                >
+                  Look {i + 1}
+                </button>
+              ))}
+            </div>
+          )}
+          {isGenerating ? (
+            <MagicTimer stage={busy} />
+          ) : (
+            looks.length < 3 && (
+              <button type="button" className={primary} onClick={generate}>
+                Generate another version
+              </button>
+            )
+          )}
+          {error && <p role="alert">{error}</p>}
         </>
       ) : (
         <fieldset disabled={!!busy} className="space-y-4 min-w-0">
@@ -327,8 +387,9 @@ function Session({
             Use FASHN sample photo
           </button>
           <p>
-            Use a clear, front-facing photo. Show your full body for dresses or
-            trousers.
+            Use even daylight and a straight-on photo with arms slightly apart.
+            For shirts, show your head to hips in a fitted tee. For dresses or
+            trousers, include your feet.
           </p>
           <div className="grid grid-cols-2 gap-3">
             <select
@@ -351,6 +412,25 @@ function Session({
               <option value="flat-lay">Garment only</option>
             </select>
           </div>
+          <details>
+            <summary className="cursor-pointer">Fit and fabric options</summary>
+            <label className="flex gap-2 mt-3">
+              <input
+                type="checkbox"
+                checked={fitted}
+                onChange={(e) => setFitted(e.target.checked)}
+              />
+              Closer fit for shirts and fitted tops
+            </label>
+            <label className="flex gap-2 mt-3">
+              <input
+                type="checkbox"
+                checked={relaxed}
+                onChange={(e) => setRelaxed(e.target.checked)}
+              />
+              Allow softer fabric details (prints may vary)
+            </label>
+          </details>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
