@@ -6,6 +6,9 @@ type State = { enabled: boolean; url?: string };
 const local = new Map<string, string>();
 const expiry = new Map<string, number>();
 const endpoint = (brand: string) => "stores/" + brand + "/portrait";
+export function localPortrait(brand: string) {
+  return (expiry.get(brand) || 0) > Date.now() ? local.get(brand) || "" : "";
+}
 function remember(brand: string, url: string) {
   local.set(brand, url);
   expiry.set(brand, Date.now() + 1800000);

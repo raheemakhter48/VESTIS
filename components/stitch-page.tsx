@@ -90,15 +90,6 @@ export default function StitchPage({
         )}
       </main>
     );
-  if (["generation", "result"].includes(screen))
-    return (
-      <main className="design p-8">
-        AI generation is offline.{" "}
-        <a href={"/studio/" + active} className="underline">
-          View products
-        </a>
-      </main>
-    );
   if (
     ["collections", "product", "stylist", "wardrobe", "compare"].includes(
       screen,
@@ -114,7 +105,8 @@ export default function StitchPage({
         mode={screen}
       />
     );
-  const Screen = (small && mobile[screen]) || screens[screen];
+  const view = screen === "generation" || screen === "result" ? "studio" : screen;
+  const Screen = (small && mobile[view]) || screens[view];
   return (
     <StoreContext.Provider value={{ brand: active, handle }}>
       <BrandScope.Provider value={active}>

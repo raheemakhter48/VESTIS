@@ -1,4 +1,5 @@
 "use client";
+import { AiLook } from "../ai-look";
 import Link from "next/link";
 import { Portrait } from "../portrait";
 import { Picture } from "../storefront";
@@ -249,18 +250,7 @@ export default function Studio() {
             </div>
 
             <div className="flex flex-col gap-3 pt-2">
-              <button
-                className="w-full bg-primary text-on-primary py-3.5 px-6 rounded-lg font-label-md text-label-md hover:bg-primary-container transition-colors duration-300 flex items-center justify-center gap-2"
-                id="try-on-btn"
-                disabled={!!catalog.brand}
-                title={catalog.brand ? "AI generation is offline" : undefined}
-                type="button"
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  auto_awesome
-                </span>
-                <span>{catalog.brand ? "AI offline" : "Try On"}</span>
-              </button>
+              <AiLook product={catalog.current!} brand={catalog.brand!} variant={catalog.variant} />
               <div className="grid grid-cols-2 gap-3">
                 <button
                   className="py-3 px-4 border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:border-primary transition-colors flex items-center justify-center gap-2"

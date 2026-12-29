@@ -1,4 +1,5 @@
 "use client";
+import { AiLook } from "../ai-look";
 import Link from "next/link";
 import { Portrait } from "../portrait";
 import { Picture } from "../storefront";
@@ -95,7 +96,7 @@ export default function StudioMobile() {
                 Select Garment
               </span>
               <span className="font-body-sm text-body-sm text-on-surface-variant">
-                4 Looks
+                {catalog.total} Looks
               </span>
             </div>
             <div
@@ -171,7 +172,7 @@ export default function StudioMobile() {
         </main>
 
         <div className="fixed bottom-0 w-full max-w-full z-40 bg-surface/95 backdrop-blur-md shadow-[0_-8px_24px_rgba(17,17,17,0.04)]">
-          <div className="px-4 pt-3 pb-2">
+          <div className="px-4 pt-3 pb-2 grid grid-cols-2 gap-2"><AiLook product={catalog.current!} brand={catalog.brand!} variant={catalog.variant} />
             <button
               className="w-full h-12 bg-primary text-on-primary rounded-lg font-label-md text-label-md uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-primary-container transition-colors duration-300"
               id="save-look-btn"

@@ -1,4 +1,5 @@
 "use client";
+import { AiLook } from "./ai-look";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { api, type Product } from "./shared";
@@ -266,19 +267,7 @@ export default function Storefront({
                         : "Available to order"}
                 </p>
                 {variant && (
-                  <Link
-                    className="block w-full text-center py-4 bg-primary text-on-primary rounded-lg font-label-md text-label-md uppercase"
-                    href={
-                      "/studio/" +
-                      store +
-                      "?product=" +
-                      encodeURIComponent(p.handle) +
-                      "&variant=" +
-                      encodeURIComponent(variant)
-                    }
-                  >
-                    Virtual Try-On
-                  </Link>
+                  <AiLook product={p} brand={store} variant={variant} />
                 )}
                 {p.links[variant] && (
                   <a
