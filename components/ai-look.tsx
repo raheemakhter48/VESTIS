@@ -2,6 +2,44 @@
 import { useEffect, useRef, useState } from "react";
 import type { Product } from "./shared";
 import { localPortrait } from "./portrait";
+import { Sparkles } from "lucide-react";
+
+function MagicTimer({ stage }: { stage: string }) {
+  const [seconds, tick] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      tick(Math.floor((performance.now() - start) / 1000));
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, []);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return (
+    <div className="relative isolate flex min-h-12 items-center gap-3 overflow-hidden rounded-lg bg-[#211e1b] px-4 py-2 text-white">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-transparent via-[#ad773d]/40 to-transparent motion-safe:animate-pulse"
+      />
+      <span
+        aria-hidden="true"
+        className="relative grid size-8 shrink-0 place-items-center text-[#ffda98]"
+      >
+        <span className="absolute inset-0 rounded-full border border-white/20 border-t-[#ffda98] motion-safe:animate-spin" />
+        <Sparkles size={16} className="motion-safe:animate-pulse" />
+      </span>
+      <span role="status" className="flex-1 text-sm font-medium">
+        {stage}
+      </span>
+      <span
+        role="timer"
+        aria-label="Elapsed time"
+        className="text-base font-medium tabular-nums text-[#ffda98]"
+      >
+        {pad(Math.floor(seconds / 60))}:{pad(seconds % 60)}
+      </span>
+    </div>
+  );
+}
 
 const host = "https://fashn-ai-fashn-vton-1-5.hf.space";
 const primary =
@@ -95,6 +133,7 @@ function Session({
   const [kind, setKind] = useState("model");
   const [consent, agree] = useState(false);
   const [busy, status] = useState("");
+  const [isGenerating, generating] = useState(false);
   const [error, report] = useState("");
   const [output, result] = useState("");
   const [before, compare] = useState(false);
@@ -136,12 +175,17 @@ function Session({
     if (busy || !photo || !garment || !consent) return;
     const controller = new AbortController();
     job.current = controller;
+    generating(true);
     const signal = controller.signal;
     const timeout = setTimeout(() => {
       controller.abort();
+      generating(false);
       status("");
       report("The free GPU took too long. Please retry.");
     }, 150000);
+    signal.addEventListener("abort", () => clearTimeout(timeout), {
+      once: true,
+    });
     let client: import("@gradio/client").Client | undefined;
     let problem =
       "Could not read the garment. Choose a clothing photo from your device.";
@@ -170,7 +214,7 @@ function Session({
         ),
       );
       signal.throwIfAborted();
-      status("Waiting for the free GPU and creating your look…");
+      status("Working on your look…");
       const response = await client.predict("/try_on", [
         ...files,
         category,
@@ -183,6 +227,8 @@ function Session({
       const [image] = response.data as Array<{ url?: string }>;
       if (!image?.url || new URL(image.url, host).origin !== host)
         throw Error();
+      signal.throwIfAborted();
+      status("Loading your look…");
       problem = "The result could not be loaded. Please try again.";
       const res = await fetch(new URL(image.url, host), {
         signal,
@@ -199,7 +245,10 @@ function Session({
     } finally {
       clearTimeout(timeout);
       if (!client?.closed) client?.close();
-      if (!signal.aborted) status("");
+      if (!signal.aborted) {
+        generating(false);
+        status("");
+      }
     }
   }
   return (
@@ -312,15 +361,19 @@ function Session({
             I have permission to send both images to the public FASHN demo on
             Hugging Face. Use non-sensitive demo photos only.
           </label>
-          <button
-            type="button"
-            className={primary}
-            disabled={!consent || !photo || !garment || !!busy}
-            onClick={generate}
-            aria-live="polite"
-          >
-            {busy || "Generate AI look"}
-          </button>
+          {isGenerating ? (
+            <MagicTimer stage={busy} />
+          ) : (
+            <button
+              type="button"
+              className={primary}
+              disabled={!consent || !photo || !garment || !!busy}
+              onClick={generate}
+              aria-live="polite"
+            >
+              {busy || "Generate AI look"}
+            </button>
+          )}
           {error && (
             <p role="alert">
               {error}{" "}
