@@ -160,6 +160,8 @@ function Session({
       ),
     ),
   );
+  const [gemini, setGemini] = useState(false);
+  const [code, setCode] = useState("");
   const [consent, agree] = useState(false);
   const [busy, status] = useState("");
   const [isGenerating, generating] = useState(false);
@@ -219,7 +221,7 @@ function Session({
       controller.abort();
       generating(false);
       status("");
-      report("The free GPU took too long. Please retry.");
+      report("Generation took too long. Please retry.");
     }, 150000);
     signal.addEventListener("abort", () => clearTimeout(timeout), {
       once: true,
@@ -237,46 +239,77 @@ function Session({
               await fetch(garment, { signal, credentials: "omit" })
             ).blob(),
           );
-      problem = "Generation failed. Retry or open the FASHN demo.";
-      const { Client, handle_file } = await import("@gradio/client");
-      signal.throwIfAborted();
-      client = await Client.connect(host);
-      signal.addEventListener("abort", () => client?.close(), { once: true });
-      signal.throwIfAborted();
-      const files = await Promise.all(
-        [photo, clothing].map(async (src, i) =>
-          handle_file(
-            new File(
-              [await (await fetch(src)).blob()],
-              i ? "garment.jpg" : "person.jpg",
-              { type: "image/jpeg" },
+      let rendered: Blob;
+      if (gemini) {
+        status("Creating your look with Gemini?");
+        problem = "Gemini request failed. Check your connection.";
+        const body = JSON.stringify({
+          photo,
+          garment: clothing,
+          kind,
+          category,
+          consent,
+        });
+        if (body.length > 4200000) {
+          report("Choose smaller photos for Gemini.");
+          return;
+        }
+        const res = await fetch("/api/try-on", {
+          method: "POST",
+          signal,
+          headers: {
+            "Content-Type": "application/json",
+            "x-demo-code": code.trim(),
+          },
+          body,
+        });
+        if (!res.ok) {
+          report((await res.json().catch(() => null))?.detail || problem);
+          return;
+        }
+        rendered = await res.blob();
+      } else {
+        problem = "Generation failed. Retry or open the FASHN demo.";
+        const { Client, handle_file } = await import("@gradio/client");
+        signal.throwIfAborted();
+        client = await Client.connect(host);
+        signal.addEventListener("abort", () => client?.close(), { once: true });
+        signal.throwIfAborted();
+        const files = await Promise.all(
+          [photo, clothing].map(async (src, i) =>
+            handle_file(
+              new File(
+                [await (await fetch(src)).blob()],
+                i ? "garment.jpg" : "person.jpg",
+                { type: "image/jpeg" },
+              ),
             ),
           ),
-        ),
-      );
-      signal.throwIfAborted();
-      status("Working on your look…");
-      const response = await client.predict("/try_on", [
-        ...files,
-        category,
-        kind,
-        50,
-        guidance,
-        crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647,
-        !fitted,
-      ]);
-      const [image] = response.data as Array<{ url?: string }>;
-      if (!image?.url || new URL(image.url, host).origin !== host)
-        throw Error();
-      signal.throwIfAborted();
-      status("Loading your look…");
-      problem = "The result could not be loaded. Please try again.";
-      const res = await fetch(new URL(image.url, host), {
-        signal,
-        credentials: "omit",
-      });
-      if (!res.ok) throw Error();
-      const rendered = await res.blob();
+        );
+        signal.throwIfAborted();
+        status("Working on your look…");
+        const response = await client.predict("/try_on", [
+          ...files,
+          category,
+          kind,
+          50,
+          guidance,
+          crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647,
+          !fitted,
+        ]);
+        const [image] = response.data as Array<{ url?: string }>;
+        if (!image?.url || new URL(image.url, host).origin !== host)
+          throw Error();
+        signal.throwIfAborted();
+        status("Loading your look…");
+        problem = "The result could not be loaded. Please try again.";
+        const res = await fetch(new URL(image.url, host), {
+          signal,
+          credentials: "omit",
+        });
+        if (!res.ok) throw Error();
+        rendered = await res.blob();
+      }
       if (!/^image\/(png|jpeg|webp|avif)$/.test(rendered.type)) throw Error();
       const decoded = await createImageBitmap(rendered);
       decoded.close();
@@ -496,28 +529,58 @@ function Session({
               feet.
             </p>
           )}
-          <details>
-            <summary className="cursor-pointer">Fit and fabric options</summary>
-            <label className="flex gap-2 mt-3">
-              <input
-                type="checkbox"
-                checked={fitted}
-                onChange={(e) => setFitted(e.target.checked)}
-              />
-              Closer fit for shirts and fitted tops
-            </label>
-            <label className="flex gap-2 mt-3">
-              Garment detail
-              <select
-                value={guidance}
-                onChange={(e) => setGuidance(Number(e.target.value))}
-              >
-                <option value="1.5">Balanced</option>
-                <option value="2">Strong</option>
-                <option value="2.5">Stronger</option>
-              </select>
-            </label>
-          </details>
+          <label className="flex justify-between gap-2 items-center">
+            AI model
+            <select
+              className="border rounded-lg p-2"
+              value={gemini ? "gemini" : "fashn"}
+              onChange={(e) => {
+                setGemini(e.target.value === "gemini");
+                agree(false);
+                report("");
+                setCode("");
+              }}
+            >
+              <option value="fashn">FASHN ? Free</option>
+              <option value="gemini">Gemini ? Nano Banana 2</option>
+            </select>
+          </label>
+          {gemini ? (
+            <input
+              type="password"
+              autoComplete="off"
+              aria-label="VESTIS demo code"
+              className="border rounded-lg p-3 w-full"
+              placeholder="VESTIS demo code (not API key)"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          ) : (
+            <details>
+              <summary className="cursor-pointer">
+                Fit and fabric options
+              </summary>
+              <label className="flex gap-2 mt-3">
+                <input
+                  type="checkbox"
+                  checked={fitted}
+                  onChange={(e) => setFitted(e.target.checked)}
+                />
+                Closer fit for shirts and fitted tops
+              </label>
+              <label className="flex gap-2 mt-3">
+                Garment detail
+                <select
+                  value={guidance}
+                  onChange={(e) => setGuidance(Number(e.target.value))}
+                >
+                  <option value="1.5">Balanced</option>
+                  <option value="2">Strong</option>
+                  <option value="2.5">Stronger</option>
+                </select>
+              </label>
+            </details>
+          )}
           <label className="flex items-start gap-2">
             <input
               type="checkbox"
@@ -525,8 +588,9 @@ function Session({
               checked={consent}
               onChange={(e) => agree(e.target.checked)}
             />
-            I have permission to send both images to the public FASHN demo on
-            Hugging Face. Use non-sensitive demo photos only.
+            {gemini
+              ? "I have permission to send both photos through VESTIS to Google Gemini. Each generation may incur API charges."
+              : "I have permission to send both images to the public FASHN demo on Hugging Face. Use non-sensitive demo photos only."}
           </label>
           {isGenerating ? (
             <MagicTimer stage={busy} />
@@ -534,7 +598,13 @@ function Session({
             <button
               type="button"
               className={primary}
-              disabled={!consent || !photo || !garment || !!busy}
+              disabled={
+                (gemini && !code.trim()) ||
+                !consent ||
+                !photo ||
+                !garment ||
+                !!busy
+              }
               onClick={generate}
               aria-live="polite"
             >
@@ -544,14 +614,16 @@ function Session({
           {error && (
             <p role="alert">
               {error}{" "}
-              <a
-                className="underline"
-                target="_blank"
-                rel="noopener noreferrer"
-                href="https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5"
-              >
-                Open FASHN demo
-              </a>
+              {!gemini && (
+                <a
+                  className="underline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href="https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5"
+                >
+                  Open FASHN demo
+                </a>
+              )}
             </p>
           )}
         </fieldset>
