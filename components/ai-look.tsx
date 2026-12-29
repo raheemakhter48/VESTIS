@@ -41,7 +41,11 @@ function MagicTimer({ stage }: { stage: string }) {
   );
 }
 
-const host = "https://fashn-ai-fashn-vton-1-5.hf.space";
+const host = (
+  process.env.NEXT_PUBLIC_FASHN_SPACE_URL?.trim() ||
+  "https://fashn-ai-fashn-vton-1-5.hf.space"
+).replace(/\/+$/, "");
+const validSpace = /^https:\/\/[a-z0-9][a-z0-9-]*\.hf\.space$/.test(host);
 const primary =
   "w-full min-h-12 bg-primary text-on-primary rounded-lg px-4 py-3 font-label-md text-label-md disabled:opacity-50";
 function categoryFor(p: Product) {
@@ -160,7 +164,9 @@ function Session({
       ),
     ),
   );
-  const [gemini, setGemini] = useState(false);
+  const [provider, setProvider] = useState("magic-hour");
+  const fashn = provider === "fashn";
+  const service = provider === "magic-hour" ? "Magic Hour" : "Gemini";
   const [consent, agree] = useState(false);
   const [busy, status] = useState("");
   const [isGenerating, generating] = useState(false);
@@ -192,6 +198,7 @@ function Session({
     }
   }
   async function sample() {
+    if (!validSpace) return report("Check the Hugging Face Space URL.");
     agree(false);
     report("");
     status("Loading FASHN sample…");
@@ -211,6 +218,8 @@ function Session({
     }
   }
   async function generate() {
+    if (fashn && !validSpace)
+      return report("Check the Hugging Face Space URL.");
     if (busy || !photo || !garment || !consent) return;
     const controller = new AbortController();
     job.current = controller;
@@ -231,7 +240,7 @@ function Session({
     report("");
     status("Preparing your look…");
     try {
-      const clothing = garment.startsWith("data:image/jpeg,")
+      const clothing = garment.startsWith("data:image/jpeg;base64,")
         ? garment
         : await jpeg(
             await (
@@ -239,10 +248,11 @@ function Session({
             ).blob(),
           );
       let rendered: Blob;
-      if (gemini) {
-        status("Creating your look with Gemini?");
-        problem = "Gemini request failed. Check your connection.";
+      if (!fashn) {
+        status(`Creating your look with ${service}?`);
+        problem = `${service} request failed. Check your connection.`;
         const body = JSON.stringify({
+          provider,
           photo,
           garment: clothing,
           kind,
@@ -250,7 +260,7 @@ function Session({
           consent,
         });
         if (body.length > 4200000) {
-          report("Choose smaller photos for Gemini.");
+          report("Choose smaller photos.");
           return;
         }
         const res = await fetch("/api/try-on", {
@@ -499,15 +509,17 @@ function Session({
               <option value="bottoms">Bottoms</option>
               <option value="one-pieces">Dress / one-piece</option>
             </select>
-            <select
-              aria-label="Garment image type"
-              className="border rounded-lg p-2 min-w-0"
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-            >
-              <option value="model">On a model</option>
-              <option value="flat-lay">Garment only</option>
-            </select>
+            {provider !== "magic-hour" && (
+              <select
+                aria-label="Garment image type"
+                className="border rounded-lg p-2 min-w-0"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
+                <option value="model">On a model</option>
+                <option value="flat-lay">Garment only</option>
+              </select>
+            )}
           </div>
           {categoryFor(p) === "bottoms" && (
             <p
@@ -531,18 +543,19 @@ function Session({
             AI model
             <select
               className="border rounded-lg p-2"
-              value={gemini ? "gemini" : "fashn"}
+              value={provider}
               onChange={(e) => {
-                setGemini(e.target.value === "gemini");
+                setProvider(e.target.value);
                 agree(false);
                 report("");
               }}
             >
+              <option value="magic-hour">Magic Hour</option>
               <option value="fashn">FASHN - Free</option>
               <option value="gemini">Gemini - Nano Banana 2</option>
             </select>
           </label>
-          {!gemini && (
+          {fashn && (
             <details>
               <summary className="cursor-pointer">
                 Fit and fabric options
@@ -575,9 +588,11 @@ function Session({
               checked={consent}
               onChange={(e) => agree(e.target.checked)}
             />
-            {gemini
-              ? "I have permission to send both photos through VESTIS to Google Gemini. Each generation may incur API charges."
-              : "I have permission to send both images to the public FASHN demo on Hugging Face. Use non-sensitive demo photos only."}
+            {provider === "magic-hour"
+              ? "I have permission to send both photos through VESTIS to Magic Hour. Each generation uses 25 API credits."
+              : provider === "gemini"
+                ? "I have permission to send both photos through VESTIS to Google Gemini. Each generation may incur API charges."
+                : `I have permission to send both images to the FASHN demo on Hugging Face (${validSpace ? new URL(host).hostname : "invalid URL"}). Use non-sensitive demo photos only.`}
           </label>
           {isGenerating ? (
             <MagicTimer stage={busy} />
@@ -595,12 +610,16 @@ function Session({
           {error && (
             <p role="alert">
               {error}{" "}
-              {!gemini && (
+              {fashn && (
                 <a
                   className="underline"
                   target="_blank"
                   rel="noopener noreferrer"
-                  href="https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5"
+                  href={
+                    validSpace
+                      ? host
+                      : "https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5"
+                  }
                 >
                   Open FASHN demo
                 </a>
